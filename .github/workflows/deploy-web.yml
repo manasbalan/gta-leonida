@@ -1,0 +1,75 @@
+name: Deploy Web Game to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Stage static web build (_site)
+        run: |
+          rm -rf _site
+          mkdir -p _site
+          SRC="."
+          if [ ! -f "$SRC/index.html" ] && [ -d "vice-block-gta" ]; then
+            SRC="vice-block-gta"
+          fi
+
+          for f in \
+            index.html \
+            three.min.js \
+            manifest.json \
+            sw.js \
+            pricedown.otf \
+            rage.ttf \
+            gta_logo.png \
+            icon-192.png \
+            icon-512.png \
+            screenshot1.png \
+            screenshot2.png \
+            menu_sound.mp3 \
+            police_catch.mp3
+          do
+            if [ -f "$SRC/$f" ]; then
+              cp "$SRC/$f" _site/
+            fi
+          done
+
+          cp -r "$SRC/js" _site/js
+          touch _site/.nojekyll
+
+          test -f _site/index.html
+          test -f _site/three.min.js
+          test -f _site/js/game_story.js
+          ls -lh _site _site/js
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
