@@ -1,14 +1,22 @@
-# Grand Theft Auto VI: Leonida
+# Grand Theft Auto VI: Leonida (Web Edition)
 
-Clean repository layout with just two folders:
+Pure 3D WebGL / PWA open-world web game built with Three.js and Web Audio API.
 
-- `.github/workflows/` — automated **GitHub Pages** web hosting (`deploy-web.yml`) and **Android APK** build (`build-apk.yml`)
-- `gta/` — full 3D open-world game (`index.html`, `js/`, `three.min.js`, `manifest.json`, `sw.js`, fonts, icons, audio, local launcher `server.py` / `play.bat`, and Android icons `android_res/`)
+## 🌐 Play Live on the Web (GitHub Pages)
 
-## 🌐 Launch Live on GitHub Pages
-1. Push `main` to GitHub.
-2. Enable **Settings -> Pages -> Source: GitHub Actions**.
-3. Open **Actions -> Deploy Web Game to GitHub Pages** for your live `https://<username>.github.io/<repo>/` URL.
+- **Already live under `/gta/` (branch mode):**
+  `https://manasbalan.github.io/gta-leonida/gta/`
+- **Root URL (`https://manasbalan.github.io/gta-leonida/`):**
+  1. Open **Settings -> Pages** on GitHub.
+  2. Under **Build and deployment -> Source**, switch from **Deploy from a branch** to **GitHub Actions**.
+  3. Re-run **Deploy Web Game to GitHub Pages** in the **Actions** tab (or push any commit to `main`).
+
+## 📁 Repository Layout
+- `.github/workflows/deploy-web.yml` — Automated GitHub Pages deployment workflow
+- `gta/` — Static web game (`index.html`, `js/`, `three.min.js`, `manifest.json`, `sw.js`, fonts, icons, audio, and local dev launcher `server.py`)
 
 ## 💻 Play Locally on PC
-Run `gta/play.bat` or `python gta/server.py` inside `gta/`.
+```bash
+cd gta
+python server.py
+```
