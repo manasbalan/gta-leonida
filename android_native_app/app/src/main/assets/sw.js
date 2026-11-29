@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vice-leonida-v11';
+const CACHE_NAME = 'vice-leonida-v12';
 const ASSETS = [
   './',
   './index.html',
@@ -18,7 +18,8 @@ const ASSETS = [
   './screenshot1.png',
   './screenshot2.png',
   './menu_sound.mp3',
-  './police_catch.mp3'
+  './police_catch.mp3',
+  './dino_scream.m4a'
 ];
 
 self.addEventListener('install', (e) => {

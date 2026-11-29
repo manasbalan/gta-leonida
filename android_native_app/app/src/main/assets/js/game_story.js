@@ -449,14 +449,15 @@
     }
   }
 
-  // --- ACT 1 -> ACT 2 (MINECRAFT) -> ACT 3 (PORTAL + PARACHUTE + LEONIDA) ---
+  // --- ACT 1 -> ACT 2 (MINECRAFT 15s) -> ACT 3 (STRAIGHT SKY DROP + PARACHUTE + LEONIDA) ---
   global.enterMinecraftRealm = function () {
+    if (global.ActiveIntroTRex) global.ActiveIntroTRex.despawn(true);
     GameState.act = 'minecraft';
     if (GameState.inVehicle) global.toggleVehicle();
     global.setWantedLevel(0);
     DialogueQueue.clear();
 
-    // Hide city world visually during Minecraft 30s adventure
+    // Hide city world visually during Minecraft adventure
     if (global._activeWorldGroup) global._activeWorldGroup.visible = false;
     Entities.npcs.forEach(n => n.group.visible = false);
     Entities.vehicles.forEach(v => v.group.visible = false);
@@ -473,10 +474,11 @@
     document.getElementById('btn-weapon-swap').style.display = 'none';
     document.getElementById('crosshair').style.display = 'none';
     updateMissionHUD();
-    ToastManager.show('⛏️ WELCOME TO MINECRAFT REALM! 30s — Mine, Place Blocks & Ignite TNT!');
+    ToastManager.show('⛏️ WELCOME TO MINECRAFT REALM! Mine, Place Blocks & Ignite TNT!');
   };
 
   global.finishPortalToLeonida = function () {
+    if (global.ActiveIntroTRex) global.ActiveIntroTRex.despawn(true);
     document.getElementById('mc-ui').style.display = 'none';
     document.getElementById('crosshair').style.display = 'none';
     document.getElementById('btn-enter').style.display = 'flex';
@@ -1107,6 +1109,7 @@
   let _introStartedOnce = false;
   function startOrResumeGame() {
     Sound.init();
+    try { if (global.dinoScreamAudio) global.dinoScreamAudio.load(); } catch (e) {}
     setMenuVisible(false);
     if (!_introStartedOnce) {
       _introStartedOnce = true;
@@ -1439,8 +1442,15 @@
       if (!GameState.inMenu && !GameState.isPaused) {
         let isMoving = false;
 
+        // ACT 1 ONLY: SUDDEN 80M REAR REALISTIC T-REX WITH AUDIO (NEVER AFTER MINECRAFT!)
+        if (GameState.act === 'intro' && !GameState.hasTriggeredIntroDino && GameState.timeOfDay >= 13.35 && GameState.timeOfDay < 16.9 && !DialogueQueue._current) {
+          GameState.hasTriggeredIntroDino = true;
+          global.ActiveIntroTRex = new IntroTRex(scene, activePos, camOrbitYaw);
+        }
+
         // ACT 1 EVENING -> SPAWN MINECRAFT CREEPER!
         if (GameState.act === 'intro' && !GameState.creeperTriggered && GameState.timeOfDay >= 17.2) {
+          if (global.ActiveIntroTRex) global.ActiveIntroTRex.despawn(true);
           GameState.creeperTriggered = true;
           DialogueQueue.enqueue({
             speaker: 'Game Dev',
@@ -1458,6 +1468,9 @@
 
         if (GameState.act === 'intro') {
           RageBaitTraps.update(dt, scene, activePos);
+          if (global.ActiveIntroTRex) {
+            global.ActiveIntroTRex.update(dt, activePos);
+          }
           if (global.ActiveCreeper) {
             global.ActiveCreeper.update(dt, activePos);
           }

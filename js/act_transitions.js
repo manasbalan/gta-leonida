@@ -262,7 +262,246 @@
     }
   }
 
-  // --- ACT 2: 30-SECOND INTERACTIVE MINECRAFT VOXEL WORLD ---
+  // --- ACT 1 FUN SURPRISE: SCULPTED REALISTIC T-REX (80m REAR POP-UP, ~2s SPRINT) ---
+  class IntroTRex {
+    constructor(scene, playerPos, camYaw) {
+      this.scene = scene;
+      this.group = new THREE.Group();
+      this.speed = 62.0; // Sprints 80m behind player -> +55m ahead (~2.15s total matching 2s audio!)
+      this.traveled = 0;
+      this.maxTravel = 135;
+      this.runPhase = 0;
+      this.hitPlayer = false;
+      this.isDespawned = false;
+
+      // Direction player camera is looking -> spawn 80m directly behind player!
+      const fx = Math.sin(camYaw);
+      const fz = Math.cos(camYaw);
+      this.dirX = fx;
+      this.dirZ = fz;
+
+      const startX = playerPos.x - fx * 80;
+      const startZ = playerPos.z - fz * 80;
+      const startY = Math.max(0, WorldPhysics.getGroundHeight(startX, startZ));
+
+      this._buildRealisticTRex();
+      this.group.position.set(startX, startY, startZ);
+      this.group.rotation.y = Math.atan2(fx, fz);
+      scene.add(this.group);
+
+      // Play 2-second Dino scream immediately on spawn
+      try {
+        if (global.dinoScreamAudio) {
+          global.dinoScreamAudio.currentTime = 0;
+          global.dinoScreamAudio.play().catch(() => { Sound.playExplosion(); });
+        } else {
+          Sound.playExplosion();
+        }
+      } catch (e) {}
+      ToastManager.show('🦖 SOMETHING HUGE JUST ROARED BEHIND YOU!!');
+    }
+
+    _buildRealisticTRex() {
+      const scale = 1.65;
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0x2f4b26, roughness: 0.78, metalness: 0.05 });
+      const darkScaleMat = new THREE.MeshStandardMaterial({ color: 0x1e3119, roughness: 0.82 });
+      const bellyMat = new THREE.MeshStandardMaterial({ color: 0x717d56, roughness: 0.85 });
+      const toothMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 });
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff2200 });
+      const clawMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.4 });
+
+      this.bodyPivot = new THREE.Group();
+      this.bodyPivot.position.y = 4.2 * scale;
+      this.group.add(this.bodyPivot);
+
+      // Sculpted Muscular Barrel Torso & Underbelly
+      const torso = new THREE.Mesh(new THREE.SphereGeometry(2.1 * scale, 14, 12), skinMat);
+      torso.scale.set(0.95, 1.05, 1.85);
+      torso.rotation.x = -0.18;
+      torso.castShadow = true;
+      const belly = new THREE.Mesh(new THREE.SphereGeometry(1.7 * scale, 12, 10), bellyMat);
+      belly.scale.set(0.85, 0.85, 1.6);
+      belly.position.set(0, -0.45 * scale, 0.2 * scale);
+      belly.rotation.x = -0.18;
+      this.bodyPivot.add(torso, belly);
+
+      // Curved Muscular Neck + Massive Sculpted Cranium
+      this.headGroup = new THREE.Group();
+      this.headGroup.position.set(0, 1.2 * scale, 2.85 * scale);
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.95 * scale, 1.35 * scale, 2.4 * scale, 10), skinMat);
+      neck.rotation.x = 0.65;
+      neck.position.set(0, -0.35 * scale, -0.55 * scale);
+      this.headGroup.add(neck);
+
+      const cranium = new THREE.Mesh(new THREE.SphereGeometry(1.18 * scale, 12, 10), darkScaleMat);
+      cranium.scale.set(0.92, 0.92, 1.45);
+      cranium.position.set(0, 0.72 * scale, 0.55 * scale);
+      cranium.castShadow = true;
+      const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.56 * scale, 0.92 * scale, 2.1 * scale, 10), skinMat);
+      snout.rotation.x = Math.PI / 2;
+      snout.scale.set(1.0, 1.0, 0.78);
+      snout.position.set(0, 0.62 * scale, 1.95 * scale);
+      this.headGroup.add(cranium, snout);
+
+      // Piercing Glowing Eyes
+      [-0.75 * scale, 0.75 * scale].forEach(ex => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.2 * scale, 8, 8), eyeMat);
+        eye.position.set(ex, 0.95 * scale, 1.15 * scale);
+        this.headGroup.add(eye);
+      });
+
+      // Upper Teeth Row
+      for (let zt = 1.2; zt <= 2.75; zt += 0.38) {
+        [-0.42 * scale, 0.42 * scale].forEach(tx => {
+          const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.09 * scale, 0.34 * scale, 5), toothMat);
+          tooth.rotation.x = Math.PI;
+          tooth.position.set(tx, 0.18 * scale, zt * scale);
+          this.headGroup.add(tooth);
+        });
+      }
+
+      // Articulated Snapping Lower Jaw + Teeth
+      this.jaw = new THREE.Group();
+      this.jaw.position.set(0, 0.15 * scale, 0.65 * scale);
+      const lowerJaw = new THREE.Mesh(new THREE.CylinderGeometry(0.42 * scale, 0.72 * scale, 1.9 * scale, 8), bellyMat);
+      lowerJaw.rotation.x = Math.PI / 2;
+      lowerJaw.scale.set(1.0, 1.0, 0.58);
+      lowerJaw.position.set(0, -0.1 * scale, 1.0 * scale);
+      this.jaw.add(lowerJaw);
+      for (let zt = 0.55; zt <= 1.85; zt += 0.42) {
+        [-0.32 * scale, 0.32 * scale].forEach(tx => {
+          const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.08 * scale, 0.28 * scale, 5), toothMat);
+          tooth.position.set(tx, 0.12 * scale, zt * scale);
+          this.jaw.add(tooth);
+        });
+      }
+      this.headGroup.add(this.jaw);
+      this.bodyPivot.add(this.headGroup);
+
+      // Tiny Classic T-Rex Arms
+      this.armL = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * scale, 0.12 * scale, 1.3 * scale, 8), darkScaleMat);
+      this.armL.position.set(-1.35 * scale, -0.6 * scale, 1.9 * scale);
+      this.armL.rotation.x = 0.7;
+      this.armR = this.armL.clone();
+      this.armR.position.x = 1.35 * scale;
+      this.bodyPivot.add(this.armL, this.armR);
+
+      // Sculpted Tapered Hind Legs + Clawed Feet
+      const makeLeg = (side) => {
+        const legPivot = new THREE.Group();
+        legPivot.position.set(side * 1.45 * scale, -0.4 * scale, -0.5 * scale);
+        const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.85 * scale, 0.55 * scale, 2.3 * scale, 10), skinMat);
+        thigh.position.y = -1.0 * scale;
+        thigh.castShadow = true;
+        const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.45 * scale, 0.32 * scale, 2.0 * scale, 8), darkScaleMat);
+        shin.position.set(0, -2.7 * scale, 0.25 * scale);
+        shin.rotation.x = -0.22;
+        const foot = new THREE.Mesh(new THREE.SphereGeometry(0.68 * scale, 8, 6), bellyMat);
+        foot.scale.set(0.9, 0.42, 1.65);
+        foot.position.set(0, -3.65 * scale, 0.75 * scale);
+        legPivot.add(thigh, shin, foot);
+        [-0.35, 0, 0.35].forEach(cx => {
+          const claw = new THREE.Mesh(new THREE.ConeGeometry(0.11 * scale, 0.45 * scale, 5), clawMat);
+          claw.rotation.x = Math.PI / 2;
+          claw.position.set(cx * scale, -3.72 * scale, 1.8 * scale);
+          legPivot.add(claw);
+        });
+        return legPivot;
+      };
+      this.legL = makeLeg(-1);
+      this.legR = makeLeg(1);
+      this.bodyPivot.add(this.legL, this.legR);
+
+      // Tapered Articulated Tail
+      this.tail = new THREE.Group();
+      this.tail.position.set(0, 0.1 * scale, -2.9 * scale);
+      const t1 = new THREE.Mesh(new THREE.CylinderGeometry(0.75 * scale, 1.35 * scale, 3.0 * scale, 10), skinMat);
+      t1.rotation.x = Math.PI / 2;
+      t1.position.z = -1.3 * scale;
+      const t2 = new THREE.Mesh(new THREE.CylinderGeometry(0.28 * scale, 0.75 * scale, 3.4 * scale, 8), darkScaleMat);
+      t2.rotation.x = Math.PI / 2;
+      t2.position.set(0, -0.15 * scale, -4.3 * scale);
+      const t3 = new THREE.Mesh(new THREE.ConeGeometry(0.28 * scale, 2.2 * scale, 8), darkScaleMat);
+      t3.rotation.x = -Math.PI / 2;
+      t3.position.set(0, -0.25 * scale, -7.0 * scale);
+      this.tail.add(t1, t2, t3);
+      this.bodyPivot.add(this.tail);
+    }
+
+    update(dt, playerPos) {
+      if (this.isDespawned) return;
+      if (GameState.act !== 'intro') {
+        this.despawn(true);
+        return;
+      }
+
+      const step = this.speed * dt;
+      this.traveled += step;
+      this.group.position.x += this.dirX * step;
+      this.group.position.z += this.dirZ * step;
+
+      this.runPhase += dt * 16.0;
+      const swing = Math.sin(this.runPhase);
+      this.legL.rotation.x = swing * 0.85;
+      this.legR.rotation.x = -swing * 0.85;
+      this.tail.rotation.y = swing * 0.35;
+      this.jaw.rotation.x = 0.25 + (Math.sin(this.runPhase * 0.8) + 1) * 0.32;
+
+      const gy = Math.max(0, WorldPhysics.getGroundHeight(this.group.position.x, this.group.position.z));
+      this.group.position.y = gy + Math.abs(swing) * 0.85;
+
+      const dist = Math.hypot(this.group.position.x - playerPos.x, this.group.position.z - playerPos.z);
+      if (dist < 36) {
+        GameState._jumpscareShake = Math.max(GameState._jumpscareShake || 0, (1 - dist / 36) * 0.75);
+      } else if (GameState._jumpscareShake > 0) {
+        GameState._jumpscareShake = Math.max(0, GameState._jumpscareShake - dt * 2.5);
+      }
+
+      // Minor knock scare if dead center in T-Rex's path
+      if (!this.hitPlayer && dist < 3.6 && !GameState.isDead) {
+        this.hitPlayer = true;
+        Sound.playCrash();
+        if (GameState.health > 25 && global.damagePlayer) global.damagePlayer(12);
+        ToastManager.show('🦖 T-REX STAMPEDE!!');
+      }
+
+      // Send NPCs flying if trampled
+      Entities.npcs.forEach(n => {
+        if (!n.isDead && Math.hypot(this.group.position.x - n.group.position.x, this.group.position.z - n.group.position.z) < 5.0) {
+          n.takeDamage(100);
+        }
+      });
+
+      if (this.traveled >= this.maxTravel) {
+        this.despawn(false);
+      }
+    }
+
+    despawn(silent = false) {
+      if (this.isDespawned) return;
+      this.isDespawned = true;
+      GameState._jumpscareShake = 0;
+      this.scene.remove(this.group);
+      global.ActiveIntroTRex = null;
+      try {
+        if (global.dinoScreamAudio) {
+          global.dinoScreamAudio.pause();
+          global.dinoScreamAudio.currentTime = 0;
+        }
+      } catch (e) {}
+
+      if (!silent && GameState.act === 'intro') {
+        DialogueQueue.enqueue({
+          speaker: 'Game Dev',
+          message: 'Jurassic Park ninnu oru T-Rex odi vannittund! Vazhiyil ninnu maari nilkku!',
+          subtext: 'ONLY IN ACT 1 • KEEP EXPLORING BEFORE EVENING',
+          duration: 6000
+        });
+      }
+    }
+  }
+
+  // --- ACT 2: 15-SECOND SILENT INTERACTIVE MINECRAFT VOXEL WORLD ---
   const MinecraftRealm = {
     group: null,
     blocks: new Map(), // "x,y,z" -> { x, y, z, type, mesh }
@@ -271,7 +510,7 @@
     mobs: [],
     selectedSlot: 0, // 0: Pickaxe, 1: Grass, 2: Wood, 3: Cobble, 4: TNT
     inventory: { grass: 16, wood: 16, cobble: 16, tnt: 4 },
-    timeLeft: 30.0,
+    timeLeft: 15.0,
     portalGroup: null,
     portalActive: false,
     portalStarted: false,
@@ -342,7 +581,7 @@
       this.clear(scene);
       this.initMats();
       this.group = new THREE.Group();
-      this.timeLeft = 30.0;
+      this.timeLeft = 15.0;
       this.portalActive = false;
       this.portalStarted = false;
       this.selectedSlot = 0;
@@ -590,13 +829,9 @@
         return;
       }
 
-      // 30-Second Timer Countdown!
+      // Hidden 15-Second Timer Countdown (no visible timer UI!)
       if (!GameState.isPaused && !this.portalStarted) {
         this.timeLeft = Math.max(0, this.timeLeft - dt);
-        const timerEl = document.getElementById('mc-timer-pill');
-        if (timerEl) {
-          timerEl.innerText = `⛏️ MINECRAFT REALM: ${Math.ceil(this.timeLeft)}s`;
-        }
 
         if (this.timeLeft <= 0) {
           this.portalStarted = true;
@@ -642,6 +877,7 @@
   };
 
   global.RageBaitTraps = RageBaitTraps;
+  global.IntroTRex = IntroTRex;
   global.MinecraftCreeper = MinecraftCreeper;
   global.MinecraftRealm = MinecraftRealm;
 })(window);

@@ -21,6 +21,7 @@ DIST_FILES = [
     "screenshot2.png",
     "menu_sound.mp3",
     "police_catch.mp3",
+    "dino_scream.m4a",
     ".nojekyll",
     "README.md",
     "ANDROID_RELEASE_GUIDE.md",

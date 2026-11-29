@@ -30,6 +30,7 @@
     hasKilledFirstPerson: false,
     hasStolenFirstPlane: false,
     hasAnsweredExamQuestion: false,
+    hasTriggeredIntroDino: false,
     creeperTriggered: false,
     creeperActive: false,
     timeOfDay: 11.5, // Hours [0..24]. Starts 11:30 AM -> reaches Evening ~17:30 smoothly!
@@ -821,6 +822,11 @@
   const policeCatchAudio = new Audio('police_catch.mp3');
   policeCatchAudio.volume = 0.95;
 
+  // Act 1 Surprise Dinosaur Roar Audio (~2s clip)
+  const dinoScreamAudio = new Audio('dino_scream.m4a');
+  dinoScreamAudio.volume = 0.92;
+  dinoScreamAudio.loop = false;
+
   // Export globals
   global.GameState = GameState;
   global.SaveManager = SaveManager;
@@ -830,6 +836,7 @@
   global.Sound = Sound;
   global.tryPlayMenuCatOnce = tryPlayMenuCatOnce;
   global.policeCatchAudio = policeCatchAudio;
+  global.dinoScreamAudio = dinoScreamAudio;
 
   // Preserve convenient compatibility aliases
   global.showToast = (msg, dur) => ToastManager.show(msg, dur);
