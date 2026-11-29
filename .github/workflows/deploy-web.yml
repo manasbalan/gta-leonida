@@ -29,9 +29,9 @@ jobs:
         run: |
           rm -rf _site
           mkdir -p _site
-          SRC="."
-          if [ ! -f "$SRC/index.html" ] && [ -d "vice-block-gta" ]; then
-            SRC="vice-block-gta"
+          SRC="gta"
+          if [ ! -f "$SRC/index.html" ] && [ -f "index.html" ]; then
+            SRC="."
           fi
 
           for f in \

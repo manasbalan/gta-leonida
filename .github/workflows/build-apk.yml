@@ -51,23 +51,19 @@ jobs:
           }
           EOF
 
-          # 2. Populate www web assets cleanly (avoid copying nested Android dirs into www)
+          # 2. Populate www web assets cleanly from gta/
           mkdir -p www
-          SRC="."
-          if [ ! -f "$SRC/index.html" ] && [ -d "vice-block-gta" ]; then
-            SRC="vice-block-gta"
+          SRC="gta"
+          if [ ! -f "$SRC/index.html" ] && [ -f "index.html" ]; then
+            SRC="."
           fi
           for f in index.html three.min.js manifest.json sw.js pricedown.otf rage.ttf gta_logo.png icon-192.png icon-512.png screenshot1.png screenshot2.png menu_sound.mp3 police_catch.mp3 dino_scream.m4a; do
             [ -f "$SRC/$f" ] && cp "$SRC/$f" www/
           done
           [ -d "$SRC/js" ] && cp -r "$SRC/js" www/
 
-          # Ensure required web assets exist
-          [ ! -f "www/index.html" ] && curl -sL https://polite-stardust-bdc2e1.netlify.app/index.html -o www/index.html
-          [ ! -f "www/three.min.js" ] && curl -sL https://polite-stardust-bdc2e1.netlify.app/three.min.js -o www/three.min.js
-          [ ! -f "www/manifest.json" ] && curl -sL https://polite-stardust-bdc2e1.netlify.app/manifest.json -o www/manifest.json
-          [ ! -f "www/icon-192.png" ] && curl -sL https://polite-stardust-bdc2e1.netlify.app/icon-192.png -o www/icon-192.png
-          [ ! -f "www/icon-512.png" ] && curl -sL https://polite-stardust-bdc2e1.netlify.app/icon-512.png -o www/icon-512.png
+          test -f www/index.html
+          test -f www/js/game_story.js
 
           # 3. Install Capacitor & Add Android Project
           npm install @capacitor/core @capacitor/cli @capacitor/android
@@ -81,20 +77,11 @@ jobs:
           rm -f android/app/src/main/res/drawable-v24/ic_launcher_foreground.xml || true
           rm -f android/app/src/main/res/drawable/ic_launcher_foreground.xml || true
 
-          # If android_res already exists in repo, copy it directly
-          if [ -d "android_res" ]; then
+          # If android_res exists inside gta/ (or repo root), copy it directly
+          if [ -d "$SRC/android_res" ]; then
+            cp -r "$SRC/android_res"/* android/app/src/main/res/
+          elif [ -d "android_res" ]; then
             cp -r android_res/* android/app/src/main/res/
-          elif [ -d "vice-block-gta/android_res" ]; then
-            cp -r vice-block-gta/android_res/* android/app/src/main/res/
-          else
-            python3 -m pip install pillow
-            if [ -f "generate_android_icons.py" ]; then
-              python3 generate_android_icons.py
-              cp -r android_res/* android/app/src/main/res/
-            elif [ -f "vice-block-gta/generate_android_icons.py" ]; then
-              python3 vice-block-gta/generate_android_icons.py
-              cp -r vice-block-gta/android_res/* android/app/src/main/res/
-            fi
           fi
 
           # 5. Fix Kotlin stdlib duplicate classes in Android Gradle

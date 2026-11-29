@@ -1,34 +1,9 @@
-# Temporary & scratch patch scripts
+# Build / staging & OS temporary files
 *.pyc
 __pycache__/
-temp_*.js
-check_frustum.py
-test3d.html
-apply_*.py
-add_*.py
-make_*.py
-generate_gta_logo.py
-update_vice_blocks.py
-verify_*.py
-preview_installer_icon.png
-test_adaptive_fg432.png
-
-# Duplicate mirror / local test & Pages staging directories
-vice-blocks-gta/
-chrome_test_prof/
 _site/
-
-# Large release archives (GitHub Actions builds APK automatically)
-*.zip
-
-# Local Android Studio & Gradle caches
 .gradle/
-.idea/
 build/
-android_native_app/.gradle/
-android_native_app/build/
-android_native_app/app/build/
-ViceBlocks_AndroidStudio_Project/.gradle/
-ViceBlocks_AndroidStudio_Project/build/
-ViceBlocks_AndroidStudio_Project/app/build/
-*.iml
+*.zip
+.DS_Store
+Thumbs.db
