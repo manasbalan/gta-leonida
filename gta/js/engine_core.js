@@ -33,8 +33,9 @@
     hasTriggeredIntroDino: false,
     creeperTriggered: false,
     creeperActive: false,
-    timeOfDay: 11.5, // Hours [0..24]. Starts 11:30 AM -> reaches Evening ~17:30 smoothly!
-    dayTimeSpeed: 0.16, // In Act 1: ~37s from 11:30 AM to 17:30 PM Evening! Slows in Leonida for full cycle.
+    timeOfDay: 11.5, // Hours [0..24]. Starts 11:30 AM -> reaches Evening ~17:15 smoothly!
+    dayTimeSpeed: 0.26, // In Act 1: ~22s active exploration from 11:30 AM to 17:15 PM Evening!
+    leonidaTimeSpeed: 0.26, // Speedy ~1.5-min full Day -> Evening -> Night -> Dawn cycle in Leonida!
     activeCheckpoint: { id: 'safehouse', name: 'Ocean View Safehouse', x: -55, z: -112 },
     currentWeapon: 'fists', // 'fists', 'knife', 'pistol', 'smg', 'shotgun', 'rifle', 'rpg', 'grenade'
     ammo: { pistol: 60, smg: 180, shotgun: 40, rifle: 150, rpg: 12, grenade: 10 },

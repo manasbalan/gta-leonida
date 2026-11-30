@@ -378,9 +378,12 @@
     },
 
     update(dt, scene, focusPos) {
-      // Advance clock unless paused or reading Act 1 dialogue comments
-      if (!GameState.isPaused && !GameState.inMenu && !(GameState.act === 'intro' && DialogueQueue._current)) {
-        const speed = (GameState.act === 'intro') ? GameState.dayTimeSpeed : 0.032; // Smooth ~12-min full day in Leonida
+      // Advance clock unless paused, portrait-blocked, or reading the initial Act 1 opening note
+      const rotEl = document.getElementById('portrait-rotate-overlay');
+      const isPortraitBlocked = rotEl && getComputedStyle(rotEl).display !== 'none';
+      const pauseForWelcome = (GameState.act === 'intro' && DialogueQueue._current && DialogueQueue._current.subtext === 'Enjoy the game !');
+      if (!GameState.isPaused && !GameState.inMenu && !isPortraitBlocked && !pauseForWelcome) {
+        const speed = (GameState.act === 'intro') ? GameState.dayTimeSpeed : (GameState.leonidaTimeSpeed || 0.26);
         GameState.timeOfDay = (GameState.timeOfDay + dt * speed) % 24;
       }
 

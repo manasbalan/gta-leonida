@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vice-leonida-v13';
+const CACHE_NAME = 'vice-leonida-v15';
 const ASSETS = [
   './',
   './index.html',

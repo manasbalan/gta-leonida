@@ -1240,10 +1240,14 @@
       global.setWantedLevel(5);
       ToastManager.show('⚡ CHEAT: 5-STAR HEAT!');
     } else if (code === 'EVENING' || code === 'CREEPER') {
-      if (GameState.act === 'intro') {
-        GameState.timeOfDay = 17.25;
-        ToastManager.show('🌇 SET TIME TO EVENING!');
-      }
+      GameState.timeOfDay = 17.25;
+      ToastManager.show('🌇 SET TIME TO EVENING!');
+    } else if (code === 'NIGHT') {
+      GameState.timeOfDay = 21.5;
+      ToastManager.show('🌙 SET TIME TO NIGHT!');
+    } else if (code === 'DAY') {
+      GameState.timeOfDay = 12.0;
+      ToastManager.show('☀️ SET TIME TO DAY!');
     } else if (code === 'LEONIDA') {
       global.finishPortalToLeonida();
     } else {
