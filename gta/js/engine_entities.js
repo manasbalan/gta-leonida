@@ -778,25 +778,43 @@
       this.rig.rightLeg.knee.rotation.x = Math.max(0, swing * 0.6);
     }
 
-    takeDamage(amount) {
+    takeDamage(amount, sourceWeapon = 'gun') {
       if (this.isDead) return;
-      this.health -= amount;
       Sound.playPunch();
       Sound.playOof();
-      if (!this.isHostile) {
-        this.state = 'panic';
-        this.panicTimer = 10;
+
+      if (sourceWeapon === 'fists') {
+        if (!this.isHostile) {
+          this.state = 'panic';
+          this.panicTimer = 10;
+          if (!this.hasBeenRobbed) {
+            this.hasBeenRobbed = true;
+            this.health = Math.max(12, this.health - amount);
+            if (global.addCash) global.addCash(35);
+            Sound.playCash();
+            ToastManager.show('💰 Robbed Civilian! +$35');
+            if (global.onPersonRobbed) global.onPersonRobbed();
+          } else {
+            ToastManager.show('👊 Already robbed! Use knife or gun to kill');
+          }
+          return;
+        }
+        // Brawl damage vs hostile goons
+        this.health -= amount;
+        if (this.health <= 0) this.die();
+        return;
       }
 
-      if (this.health <= 0) {
+      // Stabbing (knife), gunfire, explosions, or vehicle impact -> NO robbing, kills civilians cleanly!
+      if (!this.isHostile) {
+        this.health = 0;
         this.die();
-      } else if (!this.isHostile && !this.hasBeenRobbed) {
-        this.hasBeenRobbed = true;
-        if (global.addCash) global.addCash(35);
-        Sound.playCash();
-        ToastManager.show('💰 Robbed Civilian! +$35');
-        if (global.onPersonRobbed) global.onPersonRobbed();
+        return;
       }
+
+      const effDmg = sourceWeapon === 'knife' ? Math.max(amount, 95) : amount;
+      this.health -= effDmg;
+      if (this.health <= 0) this.die();
     }
 
     die() {
@@ -954,9 +972,10 @@
       }
     }
 
-    takeDamage(amount) {
+    takeDamage(amount, sourceWeapon = 'gun') {
       if (this.isDead) return;
-      this.health -= amount;
+      const effDmg = sourceWeapon === 'knife' ? Math.max(amount, 80) : amount;
+      this.health -= effDmg;
       Sound.playPunch();
       GameState.copsAttackedCount = (GameState.copsAttackedCount || 0) + 1;
       if (GameState.copsAttackedCount % 2 === 0 && global.setWantedLevel) {
@@ -1034,93 +1053,102 @@
         return;
       }
 
-      this.group.position.addScaledVector(this.dir, this.speed * dt);
-      const px = this.group.position.x;
-      const py = this.group.position.y;
-      const pz = this.group.position.z;
+      const prevPos = this.group.position.clone();
+      const stepDist = this.speed * dt;
+      // Substep fast projectiles so bullets never tunnel through targets at mobile framerates
+      const steps = Math.max(1, Math.ceil(stepDist / 0.7));
+      const invSteps = 1 / steps;
 
-      // Ground terrain collision
-      const groundY = WorldPhysics.getGroundHeight(px, pz);
-      if (py <= groundY + 0.15) {
-        this._impact(this.group.position.clone(), false);
-        return;
-      }
+      for (let s = 1; s <= steps; s++) {
+        const frac = s * invSteps;
+        const px = prevPos.x + this.dir.x * stepDist * frac;
+        const py = prevPos.y + this.dir.y * stepDist * frac;
+        const pz = prevPos.z + this.dir.z * stepDist * frac;
+        this.group.position.set(px, py, pz);
 
-      // Building collision
-      for (let i = 0; i < WorldPhysics.solidBoxes.length; i++) {
-        const b = WorldPhysics.solidBoxes[i];
-        if (py <= (b.maxY || 40) && px >= b.minX && px <= b.maxX && pz >= b.minZ && pz <= b.maxZ) {
+        // Ground terrain collision
+        const groundY = WorldPhysics.getGroundHeight(px, pz);
+        if (py <= groundY + 0.15) {
           this._impact(this.group.position.clone(), false);
           return;
         }
-      }
 
-      // Enemy projectile hits player (NEVER hits chopper itself!)
-      if (this.isEnemy) {
-        if (global.player && !GameState.isDead && !GameState.isBusted) {
-          const targetPos = (GameState.inVehicle && GameState.currentVehicle)
-            ? GameState.currentVehicle.group.position
-            : global.player.group.position;
-          const d = Math.hypot(px - targetPos.x, pz - targetPos.z);
-          if (d < 1.3 && Math.abs(py - (targetPos.y + 1.0)) < 1.6) {
-            if (GameState.inVehicle && GameState.currentVehicle) {
-              GameState.currentVehicle.takeDamage(this.damage * 0.6);
-            } else if (global.damagePlayer) {
-              global.damagePlayer(this.damage);
-              Sound.playOof();
+        // Building collision
+        for (let i = 0; i < WorldPhysics.solidBoxes.length; i++) {
+          const b = WorldPhysics.solidBoxes[i];
+          if (py <= (b.maxY || 40) && px >= b.minX && px <= b.maxX && pz >= b.minZ && pz <= b.maxZ) {
+            this._impact(this.group.position.clone(), false);
+            return;
+          }
+        }
+
+        // Enemy projectile hits player (NEVER hits chopper itself!)
+        if (this.isEnemy) {
+          if (global.player && !GameState.isDead && !GameState.isBusted) {
+            const targetPos = (GameState.inVehicle && GameState.currentVehicle)
+              ? GameState.currentVehicle.group.position
+              : global.player.group.position;
+            const d = Math.hypot(px - targetPos.x, pz - targetPos.z);
+            if (d < 1.3 && Math.abs(py - (targetPos.y + 1.0)) < 1.6) {
+              if (GameState.inVehicle && GameState.currentVehicle) {
+                GameState.currentVehicle.takeDamage(this.damage * 0.6);
+              } else if (global.damagePlayer) {
+                global.damagePlayer(this.damage);
+                Sound.playOof();
+              }
+              this._impact(this.group.position.clone(), true);
+              return;
             }
+          }
+          continue;
+        }
+
+        // Player projectiles hit vehicles, NPCs, cops, enemies, chopper, Creeper
+        for (let v of Entities.vehicles) {
+          if (v.driver === global.player && this.life > 3.0) continue;
+          const d = Math.hypot(px - v.group.position.x, pz - v.group.position.z);
+          if (d < v.radius && Math.abs(py - (v.group.position.y + 1.0)) < 2.2) {
+            v.takeDamage(this.damage);
+            this._impact(this.group.position.clone(), false);
+            return;
+          }
+        }
+
+        for (let npc of Entities.npcs) {
+          if (npc.isDead) continue;
+          const d = Math.hypot(px - npc.group.position.x, pz - npc.group.position.z);
+          if (d < 0.95 && py >= npc.group.position.y && py <= npc.group.position.y + 2.0) {
+            npc.takeDamage(this.damage, 'gun');
             this._impact(this.group.position.clone(), true);
             return;
           }
         }
-        return;
-      }
 
-      // Player projectiles hit vehicles, NPCs, cops, enemies, chopper, Creeper
-      for (let v of Entities.vehicles) {
-        if (v.driver === global.player && this.life > 3.0) continue;
-        const d = Math.hypot(px - v.group.position.x, pz - v.group.position.z);
-        if (d < v.radius && Math.abs(py - (v.group.position.y + 1.0)) < 2.2) {
-          v.takeDamage(this.damage);
-          this._impact(this.group.position.clone(), false);
-          return;
+        for (let cop of Entities.cops) {
+          if (cop.isDead || !cop.group.visible) continue;
+          const d = Math.hypot(px - cop.group.position.x, pz - cop.group.position.z);
+          if (d < 0.95 && py >= cop.group.position.y && py <= cop.group.position.y + 2.0) {
+            cop.takeDamage(this.damage, 'gun');
+            this._impact(this.group.position.clone(), true);
+            return;
+          }
         }
-      }
 
-      for (let npc of Entities.npcs) {
-        if (npc.isDead) continue;
-        const d = Math.hypot(px - npc.group.position.x, pz - npc.group.position.z);
-        if (d < 0.95 && py >= npc.group.position.y && py <= npc.group.position.y + 2.0) {
-          npc.takeDamage(this.damage);
-          this._impact(this.group.position.clone(), true);
-          return;
+        if (Entities.chopper && Entities.chopper.group.visible && !Entities.chopper.isDead) {
+          if (this.group.position.distanceTo(Entities.chopper.group.position) < 4.5) {
+            Entities.chopper.takeDamage(this.damage);
+            this._impact(this.group.position.clone(), false);
+            return;
+          }
         }
-      }
 
-      for (let cop of Entities.cops) {
-        if (cop.isDead || !cop.group.visible) continue;
-        const d = Math.hypot(px - cop.group.position.x, pz - cop.group.position.z);
-        if (d < 0.95 && py >= cop.group.position.y && py <= cop.group.position.y + 2.0) {
-          cop.takeDamage(this.damage);
-          this._impact(this.group.position.clone(), true);
-          return;
-        }
-      }
-
-      if (Entities.chopper && Entities.chopper.group.visible && !Entities.chopper.isDead) {
-        if (this.group.position.distanceTo(Entities.chopper.group.position) < 4.5) {
-          Entities.chopper.takeDamage(this.damage);
-          this._impact(this.group.position.clone(), false);
-          return;
-        }
-      }
-
-      if (global.ActiveCreeper && !global.ActiveCreeper.isDead) {
-        const cp = global.ActiveCreeper.group.position;
-        if (Math.hypot(px - cp.x, pz - cp.z) < 1.1 && py < cp.y + 2.2) {
-          global.ActiveCreeper.takeDamage(this.damage);
-          this._impact(this.group.position.clone(), true);
-          return;
+        if (global.ActiveCreeper && !global.ActiveCreeper.isDead) {
+          const cp = global.ActiveCreeper.group.position;
+          if (Math.hypot(px - cp.x, pz - cp.z) < 1.1 && py < cp.y + 2.2) {
+            global.ActiveCreeper.takeDamage(this.damage);
+            this._impact(this.group.position.clone(), true);
+            return;
+          }
         }
       }
     }
@@ -1218,7 +1246,7 @@
         if (npc.isDead) return;
         const d = Math.hypot(pos.x - npc.group.position.x, pos.z - npc.group.position.z);
         if (d < radius + 1.0) {
-          npc.takeDamage(damage);
+          npc.takeDamage(damage, 'explosion');
           if (!npc.isHostile) hitCiv = true;
         }
       });
@@ -1230,7 +1258,7 @@
       Entities.cops.forEach(cop => {
         if (cop.isDead || !cop.group.visible) return;
         if (Math.hypot(pos.x - cop.group.position.x, pos.z - cop.group.position.z) < radius + 1.0) {
-          cop.takeDamage(damage);
+          cop.takeDamage(damage, 'explosion');
         }
       });
 
@@ -1678,7 +1706,7 @@
       if (Math.abs(this.speed) > 7) {
         Entities.npcs.forEach(npc => {
           if (!npc.isDead && Math.hypot(this.group.position.x - npc.group.position.x, this.group.position.z - npc.group.position.z) < this.radius + 0.9) {
-            npc.takeDamage(45);
+            npc.takeDamage(45, 'vehicle');
             Sound.playCrash();
           }
         });

@@ -40,6 +40,7 @@
   const player = new HumanCharacter(true);
   scene.add(player.group);
   global.player = player;
+  global.camera = camera;
 
   buildIntroWorld(scene);
   player.group.position.set(-55, 0, -108); // Clean open driveway in front of Ocean View Safehouse!
@@ -695,12 +696,12 @@
     const w = GameState.currentWeapon;
     if (w === 'fists' || w === 'knife') {
       player.triggerPunch();
-      const dmg = w === 'knife' ? 45 : 22;
+      const dmg = w === 'knife' ? 100 : 24;
       Entities.npcs.forEach(n => {
-        if (!n.isDead && Math.hypot(pPos.x - n.group.position.x, pPos.z - n.group.position.z) < 2.6) n.takeDamage(dmg);
+        if (!n.isDead && Math.hypot(pPos.x - n.group.position.x, pPos.z - n.group.position.z) < 2.6) n.takeDamage(dmg, w);
       });
       Entities.cops.forEach(c => {
-        if (!c.isDead && c.group.visible && Math.hypot(pPos.x - c.group.position.x, pPos.z - c.group.position.z) < 2.6) c.takeDamage(dmg);
+        if (!c.isDead && c.group.visible && Math.hypot(pPos.x - c.group.position.x, pPos.z - c.group.position.z) < 2.6) c.takeDamage(dmg, w);
       });
       if (global.ActiveCreeper && !global.ActiveCreeper.isDead && Math.hypot(pPos.x - global.ActiveCreeper.group.position.x, pPos.z - global.ActiveCreeper.group.position.z) < 2.8) {
         global.ActiveCreeper.takeDamage(dmg);
@@ -838,6 +839,9 @@
     if (e.code === 'ShiftLeft') GameState.isSprinting = false;
   });
 
+  // Prevent long-press mobile context menus from interrupting simultaneous two-thumb combat
+  window.addEventListener('contextmenu', (e) => e.preventDefault());
+
   // Virtual Joystick (Independent pointerId so user can shoot/swap guns/drag camera simultaneously!)
   const joyZone = document.getElementById('joystick-zone');
   const joyBase = document.getElementById('joystick-base');
@@ -845,14 +849,17 @@
   let joyOrigin = { x: 0, y: 0 };
 
   if (joyZone) {
+    joyZone.addEventListener('touchstart', (e) => { e.preventDefault(); }, { passive: false });
     joyZone.addEventListener('pointerdown', (e) => {
       if (global.joyTouchId !== null || GameState.isPaused) return;
+      e.preventDefault();
       global.joyTouchId = e.pointerId;
       try { joyZone.setPointerCapture(e.pointerId); } catch (err) {}
       const rect = joyZone.getBoundingClientRect();
+      const half = Math.max(36, (joyBase ? joyBase.offsetWidth : 110) * 0.5);
       joyBase.style.bottom = 'auto';
-      joyBase.style.left = `${Math.max(10, e.clientX - rect.left - 55)}px`;
-      joyBase.style.top = `${Math.max(10, e.clientY - rect.top - 55)}px`;
+      joyBase.style.left = `${Math.max(6, e.clientX - rect.left - half)}px`;
+      joyBase.style.top = `${Math.max(6, e.clientY - rect.top - half)}px`;
       joyOrigin = { x: e.clientX, y: e.clientY };
       updateJoystick(e.clientX, e.clientY);
       Sound.init();
@@ -865,9 +872,9 @@
       global.joyTouchId = null;
       global.joyVector = { x: 0, y: 0 };
       joyKnob.style.transform = 'translate3d(0,0,0)';
-      joyBase.style.top = 'auto';
-      joyBase.style.bottom = 'calc(22px + env(safe-area-inset-bottom))';
-      joyBase.style.left = 'calc(22px + env(safe-area-inset-left))';
+      joyBase.style.top = '';
+      joyBase.style.bottom = '';
+      joyBase.style.left = '';
       if (!keysFromPedals.forward) keys.forward = false;
       if (!keysFromPedals.backward) keys.backward = false;
       keys.left = false;
@@ -880,7 +887,7 @@
   function updateJoystick(cx, cy) {
     let dx = cx - joyOrigin.x;
     let dy = cy - joyOrigin.y;
-    const maxD = 50;
+    const maxD = 44;
     const dist = Math.hypot(dx, dy);
     if (dist > maxD) { dx = (dx / dist) * maxD; dy = (dy / dist) * maxD; }
     joyKnob.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
@@ -895,17 +902,23 @@
   function bindPointerBtn(id, onDown, onUp) {
     const el = document.getElementById(id);
     if (!el) return;
+    const activePtrs = new Set();
+    el.addEventListener('touchstart', (e) => { e.preventDefault(); }, { passive: false });
     el.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
+      activePtrs.add(e.pointerId);
       try { el.setPointerCapture(e.pointerId); } catch (err) {}
       el.classList.add('active');
       Sound.init();
       if (onDown) onDown(e);
     });
     const up = (e) => {
-      el.classList.remove('active');
-      if (onUp) onUp(e);
+      activePtrs.delete(e.pointerId);
+      if (activePtrs.size === 0) {
+        el.classList.remove('active');
+        if (onUp) onUp(e);
+      }
     };
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', up);
@@ -915,6 +928,7 @@
   bindPointerBtn('btn-punch', () => { _isHoldingFire = true; _autoFireTimer = 0.13; handleAction(); }, () => { _isHoldingFire = false; });
   bindPointerBtn('btn-jump', () => { keys.jump = true; }, () => { keys.jump = false; });
   bindPointerBtn('btn-sprint', () => { GameState.isSprinting = true; }, () => { GameState.isSprinting = false; });
+  bindPointerBtn('btn-aim', () => toggleAimScope());
   bindPointerBtn('btn-tank-fire', () => { if (GameState.currentVehicle) GameState.currentVehicle.fireTankCannon(); });
   bindPointerBtn('btn-plane-fire', () => { if (GameState.currentVehicle) GameState.currentVehicle.fireJetWeapons(); });
   bindPointerBtn('btn-gas', () => { keys.forward = true; keysFromPedals.forward = true; }, () => { keysFromPedals.forward = false; if (global.joyVector.y >= -0.22) keys.forward = false; });
@@ -954,6 +968,8 @@
       ).join('');
     }
 
+    btnSwap.addEventListener('touchstart', (e) => { e.preventDefault(); }, { passive: false });
+    btnSwap.addEventListener('touchmove', (e) => { e.preventDefault(); }, { passive: false });
     btnSwap.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -998,16 +1014,9 @@
     btnSwap.addEventListener('pointercancel', releaseSwap);
   })();
 
-  const btnAim = document.getElementById('btn-aim');
-  if (btnAim) {
-    btnAim.addEventListener('click', (e) => {
-      e.preventDefault();
-      toggleAimScope();
-    });
-  }
-
   // Minecraft Hotbar Controls
   document.querySelectorAll('.mc-slot').forEach((el, idx) => {
+    el.addEventListener('touchstart', (e) => { e.preventDefault(); }, { passive: false });
     el.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -1017,11 +1026,11 @@
   bindPointerBtn('btn-mc-mine', () => MinecraftRealm.interact(camera, player.group.position, player.group.rotation.y, 'mine'));
   bindPointerBtn('btn-mc-place', () => MinecraftRealm.interact(camera, player.group.position, player.group.rotation.y, 'place'));
 
-  // Free Multi-Touch Camera Orbit Drag anywhere on screen!
+  // Free Multi-Touch Camera Orbit Drag anywhere on open screen!
   window.addEventListener('pointerdown', (e) => {
     if (GameState.inMenu || GameState.isPaused) return;
-    if (e.target.closest('#joystick-zone, #mobile-actions, #top-bar, #cheat-modal, #tasks-modal, #exam-modal, #map-modal, #mc-ui, #narrative-dialog, button')) return;
-    if (e.clientX < window.innerWidth * 0.35 && e.clientY > window.innerHeight * 0.5) return;
+    if (e.target.closest('#joystick-zone, #mobile-actions, #top-bar, #minimap-wrapper, #mission-banner, #btn-cheats, #btn-parachute, #shop-prompt-container, #cheat-modal, #tasks-modal, #exam-modal, #map-modal, #mc-ui, #narrative-dialog, #portrait-rotate-overlay, button')) return;
+    if (e.clientX < window.innerWidth * 0.34 && e.clientY > window.innerHeight * 0.5) return;
     if (camDragPointerId === null) {
       camDragPointerId = e.pointerId;
       camDragLastX = e.clientX;
@@ -1106,10 +1115,36 @@
     });
   }
 
+  function tryLockLandscape() {
+    const isMobileTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+    if (!isMobileTouch) return;
+    try {
+      const rootEl = document.documentElement;
+      if (!document.fullscreenElement && rootEl.requestFullscreen) {
+        rootEl.requestFullscreen({ navigationUI: 'hide' }).then(() => {
+          try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (e) {}
+        }).catch(() => {
+          try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (e) {}
+        });
+      } else if (screen.orientation && screen.orientation.lock) {
+        screen.orientation.lock('landscape').catch(() => {});
+      }
+    } catch (e) {}
+  }
+
+  const btnLockLand = document.getElementById('btn-lock-landscape');
+  if (btnLockLand) {
+    btnLockLand.addEventListener('click', () => {
+      tryLockLandscape();
+      updateViewportSize();
+    });
+  }
+
   let _introStartedOnce = false;
   function startOrResumeGame() {
     Sound.init();
     try { if (global.dinoScreamAudio) global.dinoScreamAudio.load(); } catch (e) {}
+    tryLockLandscape();
     setMenuVisible(false);
     if (!_introStartedOnce) {
       _introStartedOnce = true;
@@ -1439,7 +1474,10 @@
       const activePos = (GameState.inVehicle && GameState.currentVehicle) ? GameState.currentVehicle.group.position : player.group.position;
       SkySystem.update(dt, scene, activePos);
 
-      if (!GameState.inMenu && !GameState.isPaused) {
+      const rotEl = document.getElementById('portrait-rotate-overlay');
+      const isPortraitBlocked = rotEl && getComputedStyle(rotEl).display !== 'none';
+
+      if (!GameState.inMenu && !GameState.isPaused && !isPortraitBlocked) {
         let isMoving = false;
 
         // ACT 1 ONLY: SUDDEN 80M REAR REALISTIC T-REX WITH AUDIO (NEVER AFTER MINECRAFT!)
@@ -1588,6 +1626,15 @@
               const res = WorldPhysics.moveWithSlide(player.group.position.x, player.group.position.z, nx, nz, 0.55, player.group.position.y);
               player.group.position.x = res.x;
               player.group.position.z = res.z;
+            }
+
+            // Car-like smooth screen rotation when steering/walking sideways (on foot or swimming)
+            if (!GameState.isAiming && camDragPointerId === null && moveZ >= -0.25) {
+              let cDiff = player.group.rotation.y - camTargetYaw;
+              while (cDiff < -Math.PI) cDiff += Math.PI * 2;
+              while (cDiff > Math.PI) cDiff -= Math.PI * 2;
+              const followRate = Math.abs(moveX) > 0.2 ? (1.3 + Math.abs(moveX) * 1.6) : 1.0;
+              camTargetYaw += cDiff * (1.0 - Math.exp(-followRate * dt));
             }
           }
 

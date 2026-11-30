@@ -19,9 +19,32 @@
       src: url('./rage.ttf') format('truetype');
       font-display: swap;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
     body, html, button { font-family: 'Montserrat', 'Segoe UI', Arial, sans-serif; }
-    body, html { width: 100%; height: 100%; overflow: hidden; background: #090b1e; overscroll-behavior: none; }
+    button span, .pedal-btn br { pointer-events: none; }
+    body, html { width: 100%; height: 100%; overflow: hidden; background: #090b1e; overscroll-behavior: none; touch-action: none; }
+
+    /* PORTRAIT ORIENTATION GUARD (Enforces Landscape Gameplay on Phones) */
+    #portrait-rotate-overlay {
+      display: none; position: fixed; inset: 0; z-index: 9999999;
+      background: radial-gradient(circle at center, #1b1035 0%, #070914 100%);
+      color: #fff; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 24px; gap: 14px;
+    }
+    .rotate-phone-icon {
+      font-size: 58px; display: inline-block;
+      animation: rotatePhoneHint 1.6s ease-in-out infinite;
+    }
+    @keyframes rotatePhoneHint {
+      0%, 20% { transform: rotate(0deg); }
+      55%, 80% { transform: rotate(-90deg); }
+      100% { transform: rotate(0deg); }
+    }
+    #portrait-rotate-overlay h2 { font-family: 'Pricedown', Impact; font-size: 32px; color: #facc15; letter-spacing: 1.5px; }
+    #portrait-rotate-overlay p { font-size: 13px; color: #cbd5e1; max-width: 280px; line-height: 1.45; font-weight: 600; }
+    @media (orientation: portrait) and (max-width: 920px) {
+      #portrait-rotate-overlay { display: flex; }
+    }
 
     #game-container { position: fixed; inset: 0; z-index: 1; overflow: hidden; }
     #game-container canvas { display: block; touch-action: none; }
@@ -255,8 +278,79 @@
     .gta-logo-sub { font-family: 'Pricedown', Impact; font-size: 16px; color: #00f3ff; letter-spacing: 2.5px; margin: 4px 0 12px; }
     .gta-menu-box { display: grid; grid-template-columns: 1fr; gap: 8px; width: min(340px, 90vw); }
     @media (orientation: landscape) and (max-height: 540px) {
-      #main-menu-overlay { flex-direction: row; justify-content: space-evenly; }
-      .gta-menu-box { grid-template-columns: 1fr 1fr; width: min(460px, 54vw); }
+      #main-menu-overlay { flex-direction: row; justify-content: space-evenly; padding: 10px 18px; }
+      .gta-official-logo { width: min(240px, 34vw); max-height: 110px; }
+      .gta-logo-sub { font-size: 12px; margin: 2px 0 6px; }
+      .gta-menu-box { grid-template-columns: 1fr 1fr; width: min(440px, 56vw); gap: 6px; }
+      .gta-menu-btn { padding: 9px 10px; font-size: 12px; }
+
+      /* De-crowded Mobile Landscape HUD */
+      #top-bar { top: calc(4px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); right: calc(10px + env(safe-area-inset-right)); gap: 6px; }
+      #menu-toggle { width: 32px; height: 32px; font-size: 15px; border-radius: 8px; }
+      .hud-card { padding: 3px 8px; border-radius: 8px; }
+      .health-container { min-width: 92px; max-width: 118px; gap: 2px; }
+      .health-label { font-size: 10px; }
+      .health-bar-bg { height: 6px; }
+      .time-region-pill { font-size: 10px; gap: 5px; }
+      .wanted-box { font-size: 14px; gap: 1px; }
+      .cash-box { font-size: 20px; }
+
+      #minimap-wrapper {
+        top: calc(40px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left));
+        width: 74px; height: 74px; border-radius: 9px;
+      }
+      #mission-banner {
+        top: calc(40px + env(safe-area-inset-top)); max-width: min(480px, calc(100vw - 184px));
+        padding: 3px 10px; font-size: 10px;
+      }
+      #mission-banner span.tag { font-size: 9px; padding: 1px 5px; }
+
+      /* Tuck Cheats neatly beneath compact minimap so bottom playfield stays completely open! */
+      #btn-cheats {
+        top: calc(120px + env(safe-area-inset-top)); bottom: auto;
+        left: calc(8px + env(safe-area-inset-left));
+        padding: 4px 10px; font-size: 10px; border-radius: 14px;
+      }
+
+      /* Compact dialogue card in upper center — zero overlap with minimap, controls, or character! */
+      #narrative-dialog {
+        top: calc(66px + env(safe-area-inset-top));
+        width: min(400px, calc(100vw - 186px));
+        padding: 6px 11px; border-radius: 12px; border-width: 2px;
+      }
+      .narrative-tag { font-size: 10px; padding: 1px 8px; margin-bottom: 3px; }
+      .narrative-text { font-size: 12px; line-height: 1.32; }
+      .narrative-prompt { font-size: 9px; margin-top: 2px; }
+
+      /* Toast above bottom center gap — never collides with top dialog or bottom buttons! */
+      #toast {
+        bottom: calc(92px + env(safe-area-inset-bottom));
+        padding: 4px 11px; font-size: 11px; max-width: min(340px, calc(100vw - 240px));
+      }
+
+      /* Ergonomic Left Thumb Joystick */
+      #joystick-zone { width: min(210px, 32vw); height: min(200px, 52vh); }
+      #joystick-base { width: 88px; height: 88px; bottom: calc(12px + env(safe-area-inset-bottom)); left: calc(14px + env(safe-area-inset-left)); }
+      #joystick-knob { width: 36px; height: 36px; }
+
+      /* Compact Right Thumb Action Cluster */
+      #mobile-actions { bottom: calc(10px + env(safe-area-inset-bottom)); right: calc(12px + env(safe-area-inset-right)); gap: 5px; }
+      .action-row { gap: 5px; }
+      .action-btn { width: 44px; height: 44px; font-size: 17px; }
+      .action-btn.sm { width: 36px; height: 36px; font-size: 14px; }
+      .action-btn.primary-action { width: 52px; height: 52px; font-size: 20px; }
+      .pedal-btn { width: 54px; height: 46px; font-size: 10px; border-radius: 10px; }
+      #weapon-drag-strip { bottom: 44px; padding: 4px; }
+      .w-pill { width: 38px; height: 40px; font-size: 15px; }
+
+      #vehicle-hud { bottom: calc(14px + env(safe-area-inset-bottom)); left: calc(114px + env(safe-area-inset-left)); padding: 4px 9px; }
+      #vehicle-speed { font-size: 22px; }
+
+      #mc-ui { padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+      .mc-slot { width: 38px; height: 38px; font-size: 16px; }
+      .mc-act-btn { font-size: 10px; padding: 5px 10px; }
+      #parachute-btn-wrap { bottom: calc(24px + env(safe-area-inset-bottom)); }
+      #btn-parachute { padding: 10px 20px; font-size: 14px; }
     }
     .gta-menu-btn {
       background: rgba(255, 255, 255, 0.08); border: 2px solid #ec4899; border-radius: 10px;
@@ -287,6 +381,14 @@
   </style>
 </head>
 <body>
+  <!-- LANDSCAPE ORIENTATION PROMPT FOR MOBILE PORTRAIT -->
+  <div id="portrait-rotate-overlay">
+    <div class="rotate-phone-icon">📱</div>
+    <h2>ROTATE TO LANDSCAPE</h2>
+    <p>Grand Theft Auto VI: Leonida is built for horizontal two-thumb mobile gameplay.</p>
+    <button class="gta-menu-btn primary" id="btn-lock-landscape" style="max-width:260px;">🔄 PLAY IN LANDSCAPE</button>
+  </div>
+
   <div id="game-container"></div>
 
   <!-- JUMPSCARE HORROR FLASH -->
